@@ -2,12 +2,12 @@
 
 Four steps, each ending with tests passing and results written down.
 
-## Day 1: data and baselines
+## Day 1: data and baselines (done)
 - Load the ELPV cells with their module ids; hold out 9 of the 44 modules for the final test, chosen to span mono and poly modules from nearly flawless to badly damaged.
 - Grouped cross-validation on the other 35 modules, never splitting a module.
 - Gradient boosting on hand-made features (exposure-normalised intensity, sorted block statistics, edges, thin-line response, spectrum) against a small CNN trained from scratch.
 
-## Day 2: a stronger image model
+## Day 2: a stronger image model (done)
 - Wider residual network, an ordinal loss over the four grades, mono/poly conditioning, test-time flips.
 - Ensemble across folds, temperature-scaled so the stated defect probability matches how often cells are defective.
 - Heat maps of where the network sees a defect (class activation maps), checked by eye against the cracks.

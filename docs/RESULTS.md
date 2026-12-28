@@ -31,3 +31,45 @@ khaliya fetch --data data
 khaliya train --model features --data data --save-model models/features
 khaliya train --model cnn --no-cv --data data --save-model models/cnn
 ```
+
+## Day 2: residual networks, calibration, heat maps
+
+Five residual networks (four stages, 16 to 128 channels, 0.7 M parameters), one per cross-validation fold, each scored on the modules it did not train on and averaged over the eight flips and quarter turns of a cell. Two heads were compared: a softmax over the four grades, and an ordinal head that predicts one defect score and three ordered thresholds on it. Calibration is fitted on the out-of-fold outputs only: a temperature for the softmax head, and a slope and offset per threshold for the ordinal head, whose class weighting otherwise overstates mid-range defect chances. Each ensemble trains in about 22 minutes on 4 CPU cores.
+
+Test, 9 modules, a cell flagged when its predicted probability is at least 0.5:
+
+| Model | Defect F1 | Precision | Recall | AUC | Calibration error | 4-grade accuracy |
+|---|---|---|---|---|---|---|
+| Boosting on image features (day 1) | 0.733 | 0.814 | 0.667 | 0.838 | 0.089 | 0.657 |
+| Small CNN (day 1) | 0.744 | 0.930 | 0.620 | 0.845 | 0.061 | 0.700 |
+| Residual ensemble, softmax head | 0.736 | 0.820 | 0.667 | 0.861 | 0.053 | 0.725 |
+| Residual ensemble, ordinal head | 0.752 | 0.916 | 0.637 | 0.894 | 0.078 | 0.723 |
+| **Ordinal ensemble + a quarter of the boosting model** | **0.767** | **0.926** | 0.655 | 0.877 | **0.037** | **0.732** |
+
+Cross-validation, out-of-fold on the 35 training modules:
+
+| Model | Defect F1 | AUC | Calibration error |
+|---|---|---|---|
+| Boosting on image features | 0.567 | 0.770 | |
+| Residual ensemble, softmax head | 0.547 | 0.756 | 0.064 |
+| Residual ensemble, ordinal head | 0.532 | 0.743 | 0.058 |
+| Ordinal ensemble + a quarter of boosting | 0.561 | 0.771 | 0.050 |
+
+Calibration error is the gap between the stated chance of a defect and how often cells at that chance really are defective, over ten bins. The blend weight was picked on the cross-validation rows; the test rows were only read afterwards.
+
+![Test cells and where the networks see a defect](img/heatmaps.png)
+
+What it shows:
+
+- **The final model is the blend.** It has the best cross-validation F1 and calibration, and on the test modules it flags defective cells with 93 % precision and a stated probability within 4 points of the observed rate.
+- **The ordinal head ranks better on unseen modules, but not on cross-validation.** Its test AUC is 0.89 against 0.86 for the softmax head, while out-of-fold the two are within 0.02 of each other. It stays because its probabilities are ordered by construction: a cell is never more likely graded 1 than 2/3 while also being less likely defective.
+- **The headline hides a wide spread between modules.** Defect F1 is 0.96 and 0.98 on modules 1 and 28, which are badly damaged, but 0.38 on module 35, 0.25 on module 34 and 0 on module 20, where all 21 defective cells are missed. Those modules have fine cracks without dark areas. Cross-validation scores are lower than test scores for the same reason: more of the 35 training modules are like modules 20 and 34.
+- **The middle grades are still never predicted.** The network ranks grade 1/3 and 2/3 cells between the clear cases, which is what the AUC measures, but the most likely grade is always 0 or 1. The grade probabilities are still useful: a cell at 0.4 is worth a second look.
+- **Heat maps point at the defect on clear cases.** On the mono cells above they sit on the dark inactive area and on the cracked strip. On shattered poly cells they mark an edge of the damage rather than all of it, and on the missed cell they show nothing, as they should for a cell the model calls functional. The maps are 8 by 8 before upsampling, so they show where to look rather than the outline of a crack.
+
+Reproduce:
+
+```bash
+khaliya train-ensemble --data data --save-model models/ensemble
+khaliya train-ensemble --head ce --data data --save-model models/ensemble_ce
+```

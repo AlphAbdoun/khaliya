@@ -10,7 +10,7 @@ Work in progress, built in four steps: see [docs/PLAN.md](docs/PLAN.md). Results
 pip install -e ".[data,dev,deep]"
 khaliya fetch --data data
 khaliya train --model features --data data --save-model models/features
-khaliya train --model cnn --data data --save-model models/cnn
+khaliya train-ensemble --data data --save-model models/ensemble
 pytest
 ```
 
