@@ -11,11 +11,25 @@ def expected(proba: np.ndarray) -> np.ndarray:
     return proba @ (np.arange(LEVELS) / (LEVELS - 1))
 
 
-def report(level: np.ndarray, proba: np.ndarray) -> dict:
+def calibration_error(proba: np.ndarray, level: np.ndarray, bins: int = 10) -> float:
+    """Gap between the stated chance of a defect and how often cells at that chance are defective,
+    averaged over equal-width bins weighted by their size."""
+    stated = proba[:, DEFECTIVE_FROM:].sum(axis=1)
+    truth = (level >= DEFECTIVE_FROM).astype(float)
+    which = np.minimum((stated * bins).astype(int), bins - 1)
+    gap = 0.0
+    for b in range(bins):
+        mask = which == b
+        if mask.any():
+            gap += mask.mean() * abs(stated[mask].mean() - truth[mask].mean())
+    return float(gap)
+
+
+def report(level: np.ndarray, proba: np.ndarray, threshold: float = 0.5) -> dict:
     predicted = proba.argmax(axis=1)
     score = expected(proba)
     truth = level >= DEFECTIVE_FROM
-    flagged = score >= 0.5
+    flagged = score >= threshold
     out = {
         "cells": int(len(level)),
         "accuracy": round(float((predicted == level).mean()), 4),
@@ -24,6 +38,7 @@ def report(level: np.ndarray, proba: np.ndarray) -> dict:
         "defect_recall": round(float(flagged[truth].mean()) if truth.any() else 0.0, 4),
         "defect_precision": round(float(truth[flagged].mean()) if flagged.any() else 0.0, 4),
         "mae": round(float(np.abs(score - level / (LEVELS - 1)).mean()), 4),
+        "calibration_error": round(calibration_error(proba, level), 4),
     }
     if 0 < truth.sum() < len(truth):
         out["auc"] = round(float(roc_auc_score(truth, score)), 4)

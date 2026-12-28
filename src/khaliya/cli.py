@@ -1,4 +1,4 @@
-"""khaliya fetch | train"""
+"""khaliya fetch | train | train-ensemble"""
 
 from __future__ import annotations
 
@@ -27,6 +27,15 @@ def parser() -> argparse.ArgumentParser:
     train.add_argument("--epochs", type=int, default=30)
     train.add_argument("--runs", type=Path, default=Path("runs"))
     train.add_argument("--save-model", type=Path)
+    ens = commands.add_parser("train-ensemble", help="train one residual network per fold and calibrate them together")
+    ens.add_argument("--data", type=Path, default=Path("data"))
+    ens.add_argument("--size", type=int, default=128)
+    ens.add_argument("--folds", type=int, default=5)
+    ens.add_argument("--epochs", type=int, default=30)
+    ens.add_argument("--width", type=int, default=16)
+    ens.add_argument("--head", choices=["ordinal", "ce"], default="ordinal")
+    ens.add_argument("--runs", type=Path, default=Path("runs"))
+    ens.add_argument("--save-model", type=Path, default=Path("models/ensemble"))
     return root
 
 
@@ -35,6 +44,18 @@ def main(argv: list[str] | None = None) -> int:
     cells = load(args.size, args.data)
     if args.command == "fetch":
         print(json.dumps({"cells": len(cells), "modules": int(len(set(cells.module))), "size": args.size}))
+        return 0
+
+    if args.command == "train-ensemble":
+        from khaliya.experiment import run_ensemble
+
+        record = run_ensemble(cells, args)
+        path = save(record, args.runs, "ensemble")
+        print(
+            json.dumps(
+                {"saved": str(path), **{k: record[k] for k in ("cv", "test", "temperature", "threshold")}}, indent=1
+            )
+        )
         return 0
 
     if args.model == "features":

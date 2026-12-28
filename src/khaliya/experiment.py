@@ -53,3 +53,27 @@ def save(record: dict, folder: Path, name: str) -> Path:
     path = folder / f"{stamp}_{name}.json"
     path.write_text(json.dumps(record, indent=2) + "\n")
     return path
+
+
+def run_ensemble(cells: Cells, args) -> dict:
+    from khaliya.cnn import TrainConfig
+    from khaliya.ensemble import FoldEnsemble
+
+    started = time.time()
+    train, test = split(cells)
+    config = TrainConfig(epochs=args.epochs, width=args.width, arch="residual", head=args.head, tta=True)
+    model = FoldEnsemble(config, folds=args.folds).fit(train, args.save_model)
+    proba = model.proba(test)
+    return {
+        "model": f"ensemble_{args.head}",
+        "test_modules": test_modules(cells).tolist(),
+        "temperature": model.temperature,
+        "threshold": model.threshold,
+        "cv": report(train.level, model.oof),
+        "cv_at_threshold": report(train.level, model.oof, model.threshold),
+        "test": report(test.level, proba),
+        "test_at_threshold": report(test.level, proba, model.threshold),
+        "test_by_type": by_type(test, proba),
+        "seconds": round(time.time() - started, 1),
+        "finished": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
