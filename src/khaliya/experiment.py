@@ -67,7 +67,7 @@ def run_ensemble(cells: Cells, args) -> dict:
     return {
         "model": f"ensemble_{args.head}",
         "test_modules": test_modules(cells).tolist(),
-        "temperature": model.temperature,
+        "calibration": model.calibrator.state(),
         "threshold": model.threshold,
         "cv": report(train.level, model.oof),
         "cv_at_threshold": report(train.level, model.oof, model.threshold),

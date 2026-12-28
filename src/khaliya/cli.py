@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         path = save(record, args.runs, "ensemble")
         print(
             json.dumps(
-                {"saved": str(path), **{k: record[k] for k in ("cv", "test", "temperature", "threshold")}}, indent=1
+                {"saved": str(path), **{k: record[k] for k in ("cv", "test", "calibration", "threshold")}}, indent=1
             )
         )
         return 0
