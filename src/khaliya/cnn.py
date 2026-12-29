@@ -88,12 +88,22 @@ class Net(nn.Module):
         self.thresholds = nn.Parameter(torch.tensor([0.5, 0.0, -0.5])) if self.ordinal else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out = self.linear(self.dropout(self.features(x).mean(dim=(2, 3))))
+        return self._head(self.features(x))
+
+    def _head(self, maps: torch.Tensor) -> torch.Tensor:
+        out = self.linear(self.dropout(maps.mean(dim=(2, 3))))
         return out + self.thresholds if self.ordinal else out
+
+    def both(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Outputs and evidence from one pass through the trunk."""
+        maps = self.features(x)
+        return self._head(maps), self._evidence(maps)
 
     def evidence(self, x: torch.Tensor) -> torch.Tensor:
         """Class activation map: the defect score's contribution at each position of the last feature map."""
-        maps = self.features(x)
+        return self._evidence(self.features(x))
+
+    def _evidence(self, maps: torch.Tensor) -> torch.Tensor:
         weight = self.linear.weight
         if not self.ordinal:
             grades = torch.arange(LEVELS, dtype=weight.dtype) / (LEVELS - 1)
@@ -208,18 +218,23 @@ class CellNet:
         return to_proba(self.raw(cells), self.ordinal, self.temperature).numpy().astype(np.float64)
 
     @torch.no_grad()
-    def evidence(self, cells: Cells, batch: int = 64) -> np.ndarray:
-        """Where the network sees a defect, at the cell's own resolution, averaged over the eight views."""
+    def raw_and_evidence(self, cells: Cells, batch: int = 64) -> tuple[torch.Tensor, np.ndarray]:
+        """Outputs and heat maps together, both averaged over the eight views. The heat maps are where
+        the network sees a defect, at the cell's own resolution."""
         self.net.eval()
         x = torch.tensor(inputs(cells))
         size = x.shape[-1]
-        out = []
+        raws, out = [], []
         for i in range(0, len(x), batch):
             chunk = x[i : i + batch]
-            maps = [unview(self.net.evidence(view(chunk, k, f)), k, f) for k, f in VIEWS]
-            mean = torch.stack(maps).mean(dim=0)[:, None]
-            out.append(F.interpolate(mean, size=(size, size), mode="bilinear", align_corners=False)[:, 0])
-        return torch.cat(out).numpy()
+            pairs = [self.net.both(view(chunk, k, f)) for k, f in VIEWS]
+            raws.append(torch.stack([r for r, _ in pairs]).mean(dim=0))
+            maps = torch.stack([unview(m, k, f) for (_, m), (k, f) in zip(pairs, VIEWS, strict=True)]).mean(dim=0)
+            out.append(F.interpolate(maps[:, None], size=(size, size), mode="bilinear", align_corners=False)[:, 0])
+        return torch.cat(raws), torch.cat(out).numpy()
+
+    def evidence(self, cells: Cells) -> np.ndarray:
+        return self.raw_and_evidence(cells)[1]
 
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)

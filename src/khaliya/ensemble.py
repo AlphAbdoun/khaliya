@@ -116,7 +116,12 @@ class FoldEnsemble:
         return self.calibrator(torch.stack([m.raw(cells) for m in self.members]).mean(dim=0))
 
     def evidence(self, cells: Cells) -> np.ndarray:
-        return np.mean([m.evidence(cells) for m in self.members], axis=0)
+        return self.proba_and_evidence(cells)[1]
+
+    def proba_and_evidence(self, cells: Cells) -> tuple[np.ndarray, np.ndarray]:
+        pairs = [m.raw_and_evidence(cells) for m in self.members]
+        raw = torch.stack([r for r, _ in pairs]).mean(dim=0)
+        return self.calibrator(raw), np.mean([e for _, e in pairs], axis=0)
 
     def save(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)

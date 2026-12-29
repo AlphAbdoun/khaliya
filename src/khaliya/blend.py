@@ -30,6 +30,10 @@ class Blend:
     def evidence(self, cells: Cells) -> np.ndarray:
         return self.network.evidence(cells)
 
+    def proba_and_evidence(self, cells: Cells) -> tuple[np.ndarray, np.ndarray]:
+        network, maps = self.network.proba_and_evidence(cells)
+        return self.weight * self.features.proba(cells) + (1 - self.weight) * network, maps
+
     @classmethod
     def load(cls, folder: Path, weight: float = FEATURE_WEIGHT) -> Blend:
         return cls(FoldEnsemble.load(folder / "ensemble"), FeatureModel.load(folder / "features.joblib"), weight)
