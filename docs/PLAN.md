@@ -12,7 +12,7 @@ Four steps, each ending with tests passing and results written down.
 - Ensemble across folds, temperature-scaled so the stated defect probability matches how often cells are defective.
 - Heat maps of where the network sees a defect (class activation maps), checked by eye against the cracks.
 
-## Day 3: modules and service
+## Day 3: modules and service (done)
 - Rebuild each held-out module as its 6 by 10 grid of cells; split an uploaded module image into cells along its dark cell gaps.
 - Score a module: per-cell probability, worst cells first, share of defective cells.
 - FastAPI service and command line: upload a cell or module image, get scores, heat maps as PNG, and a CSV.

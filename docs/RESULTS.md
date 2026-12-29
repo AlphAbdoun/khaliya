@@ -73,3 +73,38 @@ Reproduce:
 khaliya train-ensemble --data data --save-model models/ensemble
 khaliya train-ensemble --head ce --data data --save-model models/ensemble_ce
 ```
+
+## Day 3: whole modules
+
+Each of the 9 test modules is rebuilt as one image from its full-size cells, in the dataset's order, since the cells' places in the module are not recorded. The service then works from the image alone: it guesses the layout from the image's shape, cuts the cells apart along the dark gaps, decides whether the module is mono or poly, and scores every cell.
+
+| Module | Type | Type detected | Layout found | Defective cells | Flagged | Defect F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| 1 | mono | mono | 6 by 10 | 55 | 60 | 0.96 | 0.99 |
+| 20 | mono | mono | 6 by 10 | 21 | 1 | 0.09 | 0.71 |
+| 21 | mono | mono | 6 by 9 | 7 | 2 | 0.44 | 0.90 |
+| 26 | mono | mono | 6 by 10 | 1 | 0 | 0.00 | 0.07 |
+| 28 | poly | poly | 6 by 10 | 44 | 42 | 0.98 | 0.98 |
+| 33 | poly | poly | 6 by 10 | 10 | 2 | 0.33 | 0.79 |
+| 34 | poly | poly | 6 by 10 | 11 | 5 | 0.25 | 0.52 |
+| 35 | poly | poly | 6 by 10 | 20 | 6 | 0.38 | 0.58 |
+| 44 | poly | poly | 6 by 10 | 2 | 1 | 0.67 | 0.69 |
+
+| Path | Defect F1 | Precision | Recall | AUC | Calibration error |
+|---|---|---|---|---|---|
+| Cells scored directly (day 2) | 0.767 | 0.926 | 0.655 | 0.877 | 0.037 |
+| Cut from the module image | 0.759 | 0.924 | 0.643 | 0.874 | 0.039 |
+
+- **Layout and type are right on all nine modules.** The type detector (boosting on the defect features, corner darkness and centre texture, trained on the 35 training modules) labels 98.9 % of test cells correctly, and the module takes the majority vote.
+- **Cutting costs almost nothing.** 510 of the 534 cuts land within 2 pixels of the true cell edges and the rest within 9; the score drops by 0.008 F1. The residual loss comes from cells shifted by a few pixels, which the networks never saw in training: random shifts in augmentation would remove it.
+- **A module takes about 4 seconds** on 4 CPU cores with heat maps for every cell, most of it the five networks looking at each cell in eight orientations.
+- Module 26 has a single defective cell, so its F1 and AUC say little.
+
+![Test module 28 with its heat maps; healthy cells stay grey](img/module28.jpg)
+
+Reproduce:
+
+```bash
+khaliya train-type --data data --save-model models/celltype.joblib
+khaliya evaluate-modules --data data --models models
+```
