@@ -77,3 +77,48 @@ def run_ensemble(cells: Cells, args) -> dict:
         "seconds": round(time.time() - started, 1),
         "finished": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+
+
+def run_modules(predictor, originals: Cells, small: Cells) -> dict:
+    """Each test module rebuilt as one image from its full-size cells, cut apart again and scored.
+
+    The cells are laid out in the dataset's order, as their places in the module are not recorded.
+    The comparison with scoring the cells directly checks that cutting loses nothing."""
+    from khaliya.module import layout, mosaic
+
+    started = time.time()
+    held = test_modules(originals)
+    rows_out, all_level, all_proba, direct = [], [], [], []
+    for m in held:
+        mask = originals.module == m
+        cells = originals.subset(mask)
+        rows, cols = layout(len(cells))
+        image = mosaic(cells.images, rows, cols)
+        result = predictor.module(image)
+        proba = np.array([c.grades for c in result.cells])
+        reference = predictor.blend.proba(small.subset(small.module == m))
+        all_level.append(cells.level)
+        all_proba.append(proba)
+        direct.append(reference)
+        rows_out.append(
+            {
+                "module": int(m),
+                "type": "mono" if cells.mono[0] else "poly",
+                "type_detected": "mono" if result.mono else "poly",
+                "layout_guessed": [result.rows, result.cols],
+                "layout": [rows, cols],
+                "cells": len(cells),
+                "defective": int(cells.defective.sum()),
+                "flagged": result.summary()["flagged"],
+                "max_gap_to_direct": round(float(np.abs(proba - reference).max()), 4),
+                **{k: v for k, v in report(cells.level, proba).items() if k in ("defect_f1", "auc")},
+            }
+        )
+    level, proba = np.concatenate(all_level), np.concatenate(all_proba)
+    return {
+        "modules": rows_out,
+        "all": report(level, proba),
+        "direct": report(level, np.concatenate(direct)),
+        "seconds": round(time.time() - started, 1),
+        "finished": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
