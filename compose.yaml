@@ -1,0 +1,32 @@
+# docker compose up: loads the ELPV cells, trains the models on first start, serves them and
+# opens the viewer on http://localhost:8080. Training takes about 25 minutes on 4 CPU cores.
+services:
+  train:
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    user: root
+    command: >
+      sh -c "khaliya fetch --data /data &&
+             (test -f /models/features.joblib ||
+              khaliya train --model features --no-cv --data /data --save-model /models/features --runs /models/runs) &&
+             (test -f /models/ensemble/ensemble.json ||
+              khaliya train-ensemble --data /data --save-model /models/ensemble --runs /models/runs) &&
+             (test -f /models/celltype.joblib ||
+              khaliya train-type --data /data --save-model /models/celltype.joblib)"
+    volumes: [data:/data, models:/models]
+
+  api:
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    volumes: [models:/models:ro]
+    ports: ["8000:8000"]
+    depends_on:
+      train: { condition: service_completed_successfully }
+
+  viewer:
+    build: { context: ., dockerfile: docker/viewer.Dockerfile }
+    ports: ["8080:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  data:
+  models:
