@@ -23,7 +23,7 @@ Scores vary a lot between modules. Badly damaged modules reach an F1 of 0.96 to 
 ## How it works
 
 ```
-module image -> cut along the dark gaps (layout from the image's shape) -> 2,624-cell-trained type detector
+module image -> cut along the dark gaps (layout from the image's shape) -> mono or poly detector
             -> per cell: median-normalised 128 px image
             -> 5 residual CNNs (one per fold, ordinal head, 8 flips and turns) + boosting on image features
             -> calibration fitted on out-of-fold scores -> probability over 4 grades, heat map (class activation)
