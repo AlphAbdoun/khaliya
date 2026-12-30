@@ -17,6 +17,6 @@ Four steps, each ending with tests passing and results written down.
 - Score a module: per-cell probability, worst cells first, share of defective cells.
 - FastAPI service and command line: upload a cell or module image, get scores, heat maps as PNG, and a CSV.
 
-## Day 4: viewer and packaging
+## Day 4: viewer and packaging (done)
 - Web viewer: module grid coloured by defect probability, cell zoom with heat map, filters by grade.
 - Docker Compose, CI, README with results and screenshots.
